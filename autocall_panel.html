@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AutoCall — Admin Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0a0c10;
+      --surface:  #111318;
+      --card:     #161a22;
+      --border:   #1e2530;
+      --accent:   #00e5ff;
+      --accent2:  #7c3aed;
+      --green:    #00c96b;
+      --red:      #ff4455;
+      --yellow:   #ffb800;
+      --text:     #e8eaf0;
+      --muted:    #5a6070;
+      --font-mono: 'Space Mono', monospace;
+      --font-body: 'DM Sans', sans-serif;
+    }
+
+    html, body, #root { height: 100%; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font-body); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* Layout */
+    .layout { display: flex; height: 100vh; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar {
+      width: 220px; min-width: 220px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 24px 0;
+    }
+    .sidebar-logo {
+      padding: 0 20px 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .sidebar-logo h1 {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: var(--accent);
+      letter-spacing: 2px;
+    }
+    .sidebar-logo span { color: var(--muted); font-size: 11px; display: block; margin-top: 2px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 20px; cursor: pointer;
+      color: var(--muted); font-size: 14px; font-weight: 500;
+      transition: all .15s; border-left: 2px solid transparent;
+      user-select: none;
+    }
+    .nav-item:hover { color: var(--text); background: rgba(255,255,255,.03); }
+    .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(0,229,255,.05); }
+    .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+    .sidebar-bottom { margin-top: auto; padding: 16px 20px; border-top: 1px solid var(--border); }
+    .logout-btn {
+      width: 100%; padding: 8px; background: none;
+      border: 1px solid var(--border); border-radius: 6px;
+      color: var(--muted); font-size: 13px; cursor: pointer;
+      font-family: var(--font-body); transition: all .15s;
+    }
+    .logout-btn:hover { border-color: var(--red); color: var(--red); }
+
+    /* Main */
+    .main { flex: 1; overflow-y: auto; }
+    .topbar {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg); border-bottom: 1px solid var(--border);
+      padding: 16px 32px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .topbar-title { font-size: 18px; font-weight: 600; }
+    .topbar-user {
+      font-family: var(--font-mono); font-size: 12px;
+      color: var(--accent); background: rgba(0,229,255,.08);
+      padding: 4px 12px; border-radius: 20px;
+      border: 1px solid rgba(0,229,255,.2);
+    }
+    .page { padding: 28px 32px; }
+
+    /* Stats grid */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 20px;
+      position: relative; overflow: hidden;
+    }
+    .stat-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    }
+    .stat-card.blue::before { background: var(--accent); }
+    .stat-card.green::before { background: var(--green); }
+    .stat-card.red::before { background: var(--red); }
+    .stat-card.yellow::before { background: var(--yellow); }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 8px; letter-spacing: .5px; text-transform: uppercase; }
+    .stat-value { font-family: var(--font-mono); font-size: 28px; font-weight: 700; }
+    .stat-card.blue .stat-value { color: var(--accent); }
+    .stat-card.green .stat-value { color: var(--green); }
+    .stat-card.red .stat-value { color: var(--red); }
+    .stat-card.yellow .stat-value { color: var(--yellow); }
+    .stat-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Table */
+    .table-wrap {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden;
+    }
+    .table-header {
+      padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .table-header h3 { font-size: 15px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; padding: 12px 20px;
+      font-size: 11px; color: var(--muted); font-weight: 600;
+      text-transform: uppercase; letter-spacing: .8px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,.01);
+    }
+    td { padding: 13px 20px; font-size: 14px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+
+    /* Badge */
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    }
+    .badge-green { background: rgba(0,201,107,.12); color: var(--green); }
+    .badge-red { background: rgba(255,68,85,.12); color: var(--red); }
+    .badge-yellow { background: rgba(255,184,0,.12); color: var(--yellow); }
+    .badge-blue { background: rgba(0,229,255,.12); color: var(--accent); }
+    .badge-gray { background: rgba(90,96,112,.15); color: var(--muted); }
+    .badge-purple { background: rgba(124,58,237,.15); color: #a78bfa; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 7px; font-size: 13px;
+      font-weight: 500; cursor: pointer; border: none;
+      font-family: var(--font-body); transition: all .15s;
+    }
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-primary:hover { background: #33eaff; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-green { background: var(--green); color: #000; }
+    .btn-green:hover { background: #00e87a; }
+    .btn-red { background: transparent; border: 1px solid var(--red); color: var(--red); }
+    .btn-red:hover { background: rgba(255,68,85,.1); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* Form */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1/-1; }
+    label { font-size: 12px; color: var(--muted); font-weight: 500; letter-spacing: .3px; }
+    input, select, textarea {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 7px; padding: 9px 12px;
+      color: var(--text); font-size: 14px; font-family: var(--font-body);
+      transition: border-color .15s; outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    select option { background: var(--surface); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.7);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100; backdrop-filter: blur(4px);
+      animation: fadeIn .15s ease;
+    }
+    .modal {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 28px; width: 500px; max-width: 95vw;
+      animation: slideUp .2s ease;
+    }
+    .modal-title { font-size: 17px; font-weight: 600; margin-bottom: 20px; }
+    .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    /* Login */
+    .login-page {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: var(--bg);
+      background-image: radial-gradient(ellipse at 20% 50%, rgba(0,229,255,.04) 0%, transparent 60%),
+                        radial-gradient(ellipse at 80% 20%, rgba(124,58,237,.04) 0%, transparent 60%);
+    }
+    .login-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 40px; width: 380px;
+      box-shadow: 0 24px 60px rgba(0,0,0,.4);
+    }
+    .login-logo { text-align: center; margin-bottom: 32px; }
+    .login-logo h1 { font-family: var(--font-mono); font-size: 22px; color: var(--accent); letter-spacing: 3px; }
+    .login-logo p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .login-form { display: flex; flex-direction: column; gap: 16px; }
+    .login-form input { width: 100%; }
+    .login-btn {
+      width: 100%; padding: 11px; background: var(--accent);
+      border: none; border-radius: 8px; color: #000;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      font-family: var(--font-mono); letter-spacing: 1px;
+      transition: all .15s;
+    }
+    .login-btn:hover { background: #33eaff; transform: translateY(-1px); }
+    .error-msg {
+      background: rgba(255,68,85,.1); border: 1px solid rgba(255,68,85,.3);
+      border-radius: 7px; padding: 10px 14px;
+      color: var(--red); font-size: 13px;
+    }
+
+    /* Progress bar */
+    .progress-bar {
+      height: 4px; background: var(--border); border-radius: 2px; overflow: hidden;
+    }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .3s; }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty p { font-size: 14px; }
+
+    /* Toast */
+    .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      padding: 12px 18px; border-radius: 8px; font-size: 13px; font-weight: 500;
+      animation: slideUp .2s ease; min-width: 220px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .toast-success { background: rgba(0,201,107,.15); border: 1px solid rgba(0,201,107,.3); color: var(--green); }
+    .toast-error { background: rgba(255,68,85,.15); border: 1px solid rgba(255,68,85,.3); color: var(--red); }
+
+    /* File upload */
+    .file-upload {
+      border: 1.5px dashed var(--border); border-radius: 8px;
+      padding: 20px; text-align: center; cursor: pointer;
+      transition: border-color .15s; color: var(--muted); font-size: 13px;
+    }
+    .file-upload:hover { border-color: var(--accent); color: var(--accent); }
+    .file-upload input { display: none; }
+
+    .section-title { font-size: 13px; color: var(--muted); font-weight: 600; letter-spacing: .5px; text-transform: uppercase; margin-bottom: 16px; }
+    .flex { display: flex; }
+    .gap-2 { gap: 8px; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .mb-4 { margin-bottom: 16px; }
+    .mb-6 { margin-bottom: 24px; }
+    .phone-tag {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: rgba(0,229,255,.08); border: 1px solid rgba(0,229,255,.15);
+      border-radius: 4px; padding: 2px 8px; font-size: 12px;
+      font-family: var(--font-mono); color: var(--accent); margin: 2px;
+    }
+    .phone-tag button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; line-height: 1; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+    const API = 'http://127.0.0.1:8000/api/v1';
+
+    // ── API helper ────────────────────────────────────────────────────
+    function useApi() {
+      const token = localStorage.getItem('token');
+      const headers = { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' };
+
+      const get = async (url) => {
+        const r = await fetch(API + url, { headers });
+        if (!r.ok) throw new Error(await r.text());
+        return r.json();
+      };
+      const post = async (url, body, isForm = false) => {
+        const r = await fetch(API + url, {
+          method: 'POST',
+          headers: isForm ? { 'Authorization': `Bearer ${token}` } : headers,
+          body: isForm ? body : JSON.stringify(body),
+        });
+        if (!r.ok) throw new Error(await r.text());
+        return r.json();
+      };
+      const del = async (url) => {
+        const r = await fetch(API + url, { method: 'DELETE', headers });
+        if (!r.ok) throw new Error(await r.text());
+        return r.status === 204 ? null : r.json();
+      };
+      const patch = async (url, body) => {
+        const r = await fetch(API + url, { method: 'PATCH', headers, body: JSON.stringify(body) });
+        if (!r.ok) throw new Error(await r.text());
+        return r.json();
+      };
+      return { get, post, del, patch };
+    }
+
+    // ── Toast ─────────────────────────────────────────────────────────
+    function ToastContainer({ toasts }) {
+      return (
+        <div className="toast-container">
+          {toasts.map(t => (
+            <div key={t.id} className={`toast toast-${t.type}`}>
+              {t.type === 'success' ? '✓' : '✕'} {t.msg}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    // ── Login ─────────────────────────────────────────────────────────
+    function LoginPage({ onLogin }) {
+      const [form, setForm] = useState({ username: '', password: '' });
+      const [error, setError] = useState('');
+      const [loading, setLoading] = useState(false);
+
+      const submit = async (e) => {
+        e.preventDefault();
+        setLoading(true); setError('');
+        try {
+          const fd = new FormData();
+          fd.append('username', form.username);
+          fd.append('password', form.password);
+          const r = await fetch(`${API}/auth/login`, { method: 'POST', body: fd });
+          if (!r.ok) throw new Error('Username yoki parol noto\'g\'ri');
+          const data = await r.json();
+          localStorage.setItem('token', data.access_token);
+          onLogin(form.username);
+        } catch (e) { setError(e.message); }
+        finally { setLoading(false); }
+      };
+
+      return (
+        <div className="login-page">
+          <div className="login-card">
+            <div className="login-logo">
+              <h1>AUTOCALL</h1>
+              <p>Avtomatik qo'ng'iroq tizimi</p>
+            </div>
+            <form className="login-form" onSubmit={submit}>
+              {error && <div className="error-msg">{error}</div>}
+              <div className="form-group">
+                <label>USERNAME</label>
+                <input value={form.username} onChange={e => setForm({...form, username: e.target.value})} placeholder="admin" required />
+              </div>
+              <div className="form-group">
+                <label>PAROL</label>
+                <input type="password" value={form.password} onChange={e => setForm({...form, password: e.target.value})} placeholder="••••••••" required />
+              </div>
+              <button className="login-btn" disabled={loading}>{loading ? 'KIRISH...' : 'KIRISH →'}</button>
+            </form>
+          </div>
+        </div>
+      );
+    }
+
+    // ── Dashboard ─────────────────────────────────────────────────────
+    function Dashboard() {
+      const api = useApi();
+      const [stats, setStats] = useState(null);
+      const [campaigns, setCampaigns] = useState([]);
+
+      useEffect(() => {
+        api.get('/reports/stats').then(setStats).catch(() => {});
+        api.get('/campaigns').then(setCampaigns).catch(() => {});
+      }, []);
+
+      const statusColor = (s) => ({
+        draft: 'badge-gray', active: 'badge-green',
+        paused: 'badge-yellow', completed: 'badge-blue'
+      })[s] || 'badge-gray';
+
+      const statusLabel = (s) => ({
+        draft: 'Tayyorlanmoqda', active: 'Faol',
+        paused: 'To\'xtatilgan', completed: 'Tugallangan'
+      })[s] || s;
+
+      return (
+        <div className="page">
+          <div className="stats-grid">
+            <div className="stat-card blue">
+              <div className="stat-label">Jami qo'ng'iroq</div>
+              <div className="stat-value">{stats?.total ?? '—'}</div>
+              <div className="stat-sub">Barcha kampaniyalar</div>
+            </div>
+            <div className="stat-card green">
+              <div className="stat-label">Javob berildi</div>
+              <div className="stat-value">{stats?.answered ?? '—'}</div>
+              <div className="stat-sub">{stats ? `${stats.answer_rate}% javob foizi` : ''}</div>
+            </div>
+            <div className="stat-card red">
+              <div className="stat-label">Javobsiz</div>
+              <div className="stat-value">{stats?.no_answer ?? '—'}</div>
+              <div className="stat-sub">No answer + busy</div>
+            </div>
+            <div className="stat-card yellow">
+              <div className="stat-label">Kutmoqda</div>
+              <div className="stat-value">{stats?.pending ?? '—'}</div>
+              <div className="stat-sub">Pending calls</div>
+            </div>
+          </div>
+
+          {stats && (
+            <div className="table-wrap mb-6">
+              <div className="table-header"><h3>Umumiy statistika</h3></div>
+              <div style={{padding: '20px'}}>
+                <div style={{display:'flex', justifyContent:'space-between', marginBottom:'8px'}}>
+                  <span style={{fontSize:'13px', color:'var(--muted)'}}>Javob foizi</span>
+                  <span style={{fontFamily:'var(--font-mono)', fontSize:'13px', color:'var(--accent)'}}>{stats.answer_rate}%</span>
+                </div>
+                <div className="progress-bar">
+                  <div className="progress-fill" style={{width:`${stats.answer_rate}%`}}></div>
+                </div>
+                <div style={{display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:'16px', marginTop:'20px'}}>
+                  {[
+                    {label:'Band', val: stats.busy, color:'var(--yellow)'},
+                    {label:'Xatolik', val: stats.failed, color:'var(--red)'},
+                    {label:'Blacklist', val: stats.blacklisted, color:'var(--muted)'},
+                    {label:'Jarayonda', val: stats.total - stats.answered - stats.no_answer - stats.busy - stats.failed, color:'var(--accent)'},
+                  ].map(i => (
+                    <div key={i.label} style={{textAlign:'center'}}>
+                      <div style={{fontFamily:'var(--font-mono)', fontSize:'20px', color:i.color, fontWeight:'700'}}>{i.val}</div>
+                      <div style={{fontSize:'12px', color:'var(--muted)', marginTop:'4px'}}>{i.label}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="table-wrap">
+            <div className="table-header"><h3>Kampaniyalar</h3></div>
+            {campaigns.length === 0 ? (
+              <div className="empty"><div className="empty-icon">📋</div><p>Hali kampaniya yo'q</p></div>
+            ) : (
+              <table>
+                <thead><tr><th>Nomi</th><th>Status</th><th>Jadval</th><th>Yaratilgan</th></tr></thead>
+                <tbody>
+                  {campaigns.map(c => (
+                    <tr key={c.id}>
+                      <td style={{fontWeight:'500'}}>{c.name}</td>
+                      <td><span className={`badge ${statusColor(c.status)}`}>{statusLabel(c.status)}</span></td>
+                      <td style={{fontFamily:'var(--font-mono)', fontSize:'12px', color:'var(--muted)'}}>{c.schedule_start} – {c.schedule_end}</td>
+                      <td style={{fontSize:'12px', color:'var(--muted)'}}>{new Date(c.created_at).toLocaleDateString('uz')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ── Campaigns ─────────────────────────────────────────────────────
+    function Campaigns({ addToast }) {
+      const api = useApi();
+      const [campaigns, setCampaigns] = useState([]);
+      const [showModal, setShowModal] = useState(false);
+      const [loading, setLoading] = useState(false);
+      const [form, setForm] = useState({ name:'', schedule_start:'09:00', schedule_end:'20:00', max_retries:3, retry_time:60, wait_time:30 });
+      const [audioFile, setAudioFile] = useState(null);
+      const fileRef = useRef();
+
+      const load = () => api.get('/campaigns').then(setCampaigns).catch(() => {});
+      useEffect(() => { load(); }, []);
+
+      const create = async () => {
+        setLoading(true);
+        try {
+          const fd = new FormData();
+          Object.entries(form).forEach(([k,v]) => fd.append(k, v));
+          if (audioFile) fd.append('audio_file', audioFile);
+          await api.post('/campaigns', fd, true);
+          addToast('Kampaniya yaratildi', 'success');
+          setShowModal(false); setForm({ name:'', schedule_start:'09:00', schedule_end:'20:00', max_retries:3, retry_time:60, wait_time:30 }); setAudioFile(null);
+          load();
+        } catch(e) { addToast('Xato: ' + e.message, 'error'); }
+        finally { setLoading(false); }
+      };
+
+      const doAction = async (id, action) => {
+        try {
+          await api.post(`/campaigns/${id}/${action}`, {});
+          addToast(action === 'start' ? 'Kampaniya boshlandi' : 'To\'xtatildi', 'success');
+          load();
+        } catch(e) { addToast('Xato: ' + e.message, 'error'); }
+      };
+
+      const statusColor = (s) => ({ draft:'badge-gray', active:'badge-green', paused:'badge-yellow', completed:'badge-blue' })[s] || 'badge-gray';
+      const statusLabel = (s) => ({ draft:'Tayyorlanmoqda', active:'Faol', paused:"To'xtatilgan", completed:'Tugallangan' })[s] || s;
+
+      return (
+        <div className="page">
+          <div className="flex items-center justify-between mb-6">
+            <h2 style={{fontSize:'16px', fontWeight:'600'}}>Kampaniyalar</h2>
+            <button className="btn btn-primary" onClick={() => setShowModal(true)}>+ Yangi kampaniya</button>
+          </div>
+
+          <div className="table-wrap">
+            {campaigns.length === 0 ? (
+              <div className="empty"><div className="empty-icon">📣</div><p>Kampaniya yo'q. Yangisini yarating!</p></div>
+            ) : (
+              <table>
+                <thead><tr><th>#</th><th>Nomi</th><th>Audio</th><th>Status</th><th>Jadval</th><th>Urinish</th><th>Amallar</th></tr></thead>
+                <tbody>
+                  {campaigns.map(c => (
+                    <tr key={c.id}>
+                      <td style={{fontFamily:'var(--font-mono)', color:'var(--muted)', fontSize:'12px'}}>{c.id}</td>
+                      <td style={{fontWeight:'500'}}>{c.name}</td>
+                      <td>{c.audio_file ? <span className="badge badge-green">✓ Yuklangan</span> : <span className="badge badge-gray">Yo'q</span>}</td>
+                      <td><span className={`badge ${statusColor(c.status)}`}>{statusLabel(c.status)}</span></td>
+                      <td style={{fontFamily:'var(--font-mono)', fontSize:'12px', color:'var(--muted)'}}>{c.schedule_start}–{c.schedule_end}</td>
+                      <td style={{fontFamily:'var(--font-mono)', fontSize:'12px', color:'var(--muted)'}}>{c.max_retries}x</td>
+                      <td>
+                        <div className="flex gap-2">
+                          {c.status !== 'active' && <button className="btn btn-green btn-sm" onClick={() => doAction(c.id,'start')}>▶ Start</button>}
+                          {c.status === 'active' && <button className="btn btn-red btn-sm" onClick={() => doAction(c.id,'stop')}>⏹ Stop</button>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {showModal && (
+            <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
+              <div className="modal">
+                <div className="modal-title">Yangi kampaniya</div>
+                <div className="form-grid">
+                  <div className="form-group full">
+                    <label>KAMPANIYA NOMI</label>
+                    <input value={form.name} onChange={e => setForm({...form, name: e.target.value})} placeholder="Masalan: Yanvar aksiyasi" />
+                  </div>
+                  <div className="form-group">
+                    <label>BOSHLANISH VAQTI</label>
+                    <input type="time" value={form.schedule_start} onChange={e => setForm({...form, schedule_start: e.target.value})} />
+                  </div>
+                  <div className="form-group">
+                    <label>TUGASH VAQTI</label>
+                    <input type="time" value={form.schedule_end} onChange={e => setForm({...form, schedule_end: e.target.value})} />
+                  </div>
+                  <div className="form-group">
+                    <label>MAX URINISH</label>
+                    <input type="number" value={form.max_retries} onChange={e => setForm({...form, max_retries: +e.target.value})} min="1" max="10" />
+                  </div>
+                  <div className="form-group">
+                    <label>KUTISH (soniya)</label>
+                    <input type="number" value={form.wait_time} onChange={e => setForm({...form, wait_time: +e.target.value})} />
+                  </div>
+                  <div className="form-group full">
+                    <label>AUDIO FAYL (ixtiyoriy)</label>
+                    <div className="file-upload" onClick={() => fileRef.current.click()}>
+                      <input ref={fileRef} type="file" accept=".wav,.mp3,.gsm" onChange={e => setAudioFile(e.target.files[0])} />
+                      {audioFile ? <span style={{color:'var(--green)'}}>✓ {audioFile.name}</span> : <span>📂 WAV, MP3, GSM yuklang</span>}
+                    </div>
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button className="btn btn-ghost" onClick={() => setShowModal(false)}>Bekor</button>
+                  <button className="btn btn-primary" onClick={create} disabled={loading || !form.name}>{loading ? 'Saqlanmoqda...' : 'Yaratish'}</button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ── Calls ────────────────────────────────────────────────────────
+    function Calls({ addToast }) {
+      const api = useApi();
+      const [calls, setCalls] = useState([]);
+      const [campaigns, setCampaigns] = useState([]);
+      const [filter, setFilter] = useState({ campaign_id: '', status: '' });
+      const [showModal, setShowModal] = useState(false);
+      const [phones, setPhones] = useState('');
+      const [selCampaign, setSelCampaign] = useState('');
+      const [csvFile, setCsvFile] = useState(null);
+      const csvRef = useRef();
+
+      const load = () => {
+        let url = '/calls?limit=200';
+        if (filter.campaign_id) url += `&campaign_id=${filter.campaign_id}`;
+        if (filter.status) url += `&status=${filter.status}`;
+        api.get(url).then(setCalls).catch(() => {});
+      };
+
+      useEffect(() => { api.get('/campaigns').then(setCampaigns).catch(() => {}); }, []);
+      useEffect(() => { load(); }, [filter]);
+
+      const addPhones = async () => {
+        if (!selCampaign || !phones.trim()) return;
+        const list = phones.split('\n').map(p => p.trim()).filter(Boolean);
+        try {
+          const res = await api.post('/calls/bulk', { campaign_id: +selCampaign, phones: list });
+          addToast(`${res.added} ta raqam qo'shildi`, 'success');
+          setShowModal(false); setPhones(''); load();
+        } catch(e) { addToast('Xato: ' + e.message, 'error'); }
+      };
+
+      const importCsv = async () => {
+        if (!csvFile || !selCampaign) return;
+        const fd = new FormData();
+        fd.append('file', csvFile);
+        const token = localStorage.getItem('token');
+        try {
+          const r = await fetch(`${API}/calls/import-csv?campaign_id=${selCampaign}`, {
+            method: 'POST', headers: { 'Authorization': `Bearer ${token}` }, body: fd
+          });
+          const d = await r.json();
+          addToast(`${d.added} ta import qilindi`, 'success');
+          setCsvFile(null); load();
+        } catch(e) { addToast('CSV xato', 'error'); }
+      };
+
+      const statusColor = (s) => ({
+        pending:'badge-gray', calling:'badge-blue', answered:'badge-green',
+        no_answer:'badge-yellow', busy:'badge-yellow', failed:'badge-red', blacklisted:'badge-purple'
+      })[s] || 'badge-gray';
+
+      const statusLabel = (s) => ({
+        pending:"Kutmoqda", calling:"Jarayonda", answered:"Javob berildi",
+        no_answer:"Javobsiz", busy:"Band", failed:"Xatolik", blacklisted:"Blacklist"
+      })[s] || s;
+
+      return (
+        <div className="page">
+          <div className="flex items-center justify-between mb-6">
+            <h2 style={{fontSize:'16px', fontWeight:'600'}}>Qo'ng'iroqlar</h2>
+            <button className="btn btn-primary" onClick={() => setShowModal(true)}>+ Raqam qo'shish</button>
+          </div>
+
+          <div className="flex gap-2 mb-4">
+            <select value={filter.campaign_id} onChange={e => setFilter({...filter, campaign_id: e.target.value})} style={{flex:1}}>
+              <option value="">Barcha kampaniyalar</option>
+              {campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <select value={filter.status} onChange={e => setFilter({...filter, status: e.target.value})} style={{flex:1}}>
+              <option value="">Barcha statuslar</option>
+              {['pending','calling','answered','no_answer','busy','failed','blacklisted'].map(s =>
+                <option key={s} value={s}>{statusLabel(s)}</option>
+              )}
+            </select>
+          </div>
+
+          <div className="table-wrap">
+            {calls.length === 0 ? (
+              <div className="empty"><div className="empty-icon">📞</div><p>Qo'ng'iroq topilmadi</p></div>
+            ) : (
+              <table>
+                <thead><tr><th>#</th><th>Telefon</th><th>Status</th><th>Davomiylik</th><th>Urinish</th><th>IVR</th><th>Sana</th></tr></thead>
+                <tbody>
+                  {calls.map(c => (
+                    <tr key={c.id}>
+                      <td style={{fontFamily:'var(--font-mono)', color:'var(--muted)', fontSize:'12px'}}>{c.id}</td>
+                      <td style={{fontFamily:'var(--font-mono)', fontSize:'13px'}}>{c.phone}</td>
+                      <td><span className={`badge ${statusColor(c.status)}`}>{statusLabel(c.status)}</span></td>
+                      <td style={{fontFamily:'var(--font-mono)', fontSize:'12px', color:'var(--muted)'}}>{c.duration ? `${c.duration}s` : '—'}</td>
+                      <td style={{fontFamily:'var(--font-mono)', fontSize:'12px', color:'var(--muted)'}}>{c.attempt_count}</td>
+                      <td style={{fontFamily:'var(--font-mono)', fontSize:'12px', color:'var(--accent)'}}>{c.ivr_response || '—'}</td>
+                      <td style={{fontSize:'12px', color:'var(--muted)'}}>{new Date(c.created_at).toLocaleString('uz')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {showModal && (
+            <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setShowModal(false)}>
+              <div className="modal">
+                <div className="modal-title">Raqam qo'shish</div>
+                <div className="form-group mb-4">
+                  <label>KAMPANIYA</label>
+                  <select value={selCampaign} onChange={e => setSelCampaign(e.target.value)}>
+                    <option value="">Tanlang...</option>
+                    {campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </div>
+                <div className="form-group mb-4">
+                  <label>TELEFON RAQAMLAR (har qatorga bitta)</label>
+                  <textarea value={phones} onChange={e => setPhones(e.target.value)}
+                    placeholder="+998901234567&#10;+998901234568&#10;+998901234569" rows={5} />
+                </div>
+                <div style={{textAlign:'center', color:'var(--muted)', fontSize:'12px', margin:'8px 0'}}>— yoki CSV import —</div>
+                <div className="form-group mb-4">
+                  <div className="file-upload" onClick={() => csvRef.current.click()}>
+                    <input ref={csvRef} type="file" accept=".csv" onChange={e => setCsvFile(e.target.files[0])} />
+                    {csvFile ? <span style={{color:'var(--green)'}}>✓ {csvFile.name}</span> : <span>📄 CSV fayl tanlang</span>}
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button className="btn btn-ghost" onClick={() => setShowModal(false)}>Bekor</button>
+                  {csvFile
+                    ? <button className="btn btn-primary" onClick={importCsv} disabled={!selCampaign}>CSV Import</button>
+                    : <button className="btn btn-primary" onClick={addPhones} disabled={!selCampaign || !phones.trim()}>Qo'shish</button>
+                  }
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ── Reports ───────────────────────────────────────────────────────
+    function Reports({ addToast }) {
+      const api = useApi();
+      const [stats, setStats] = useState(null);
+      const [daily, setDaily] = useState(null);
+      const [campaigns, setCampaigns] = useState([]);
+
+      useEffect(() => {
+        api.get('/reports/stats').then(setStats).catch(() => {});
+        api.get('/reports/daily').then(setDaily).catch(() => {});
+        api.get('/reports/campaigns').then(setCampaigns).catch(() => {});
+      }, []);
+
+      const exportExcel = () => {
+        const token = localStorage.getItem('token');
+        fetch(`${API}/reports/export/excel`, { headers: { 'Authorization': `Bearer ${token}` } })
+          .then(r => r.blob()).then(blob => {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `calls_${new Date().toISOString().slice(0,10)}.xlsx`;
+            a.click();
+          });
+        addToast('Excel yuklanmoqda...', 'success');
+      };
+
+      const exportCsv = () => {
+        const token = localStorage.getItem('token');
+        fetch(`${API}/reports/export/csv`, { headers: { 'Authorization': `Bearer ${token}` } })
+          .then(r => r.blob()).then(blob => {
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `calls_${new Date().toISOString().slice(0,10)}.csv`;
+            a.click();
+          });
+        addToast('CSV yuklanmoqda...', 'success');
+      };
+
+      return (
+        <div className="page">
+          <div className="flex items-center justify-between mb-6">
+            <h2 style={{fontSize:'16px', fontWeight:'600'}}>Hisobotlar</h2>
+            <div className="flex gap-2">
+              <button className="btn btn-ghost" onClick={exportCsv}>⬇ CSV</button>
+              <button className="btn btn-primary" onClick={exportExcel}>⬇ Excel</button>
+            </div>
+          </div>
+
+          {daily && (
+            <div className="table-wrap mb-6">
+              <div className="table-header"><h3>Bugungi hisobot — {daily.date}</h3></div>
+              <div style={{padding:'20px', display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:'24px'}}>
+                <div style={{textAlign:'center'}}>
+                  <div style={{fontFamily:'var(--font-mono)', fontSize:'32px', color:'var(--accent)', fontWeight:'700'}}>{daily.total_calls}</div>
+                  <div style={{fontSize:'12px', color:'var(--muted)', marginTop:'4px'}}>Jami qo'ng'iroq</div>
+                </div>
+                <div style={{textAlign:'center'}}>
+                  <div style={{fontFamily:'var(--font-mono)', fontSize:'32px', color:'var(--green)', fontWeight:'700'}}>{daily.answered}</div>
+                  <div style={{fontSize:'12px', color:'var(--muted)', marginTop:'4px'}}>Javob berildi</div>
+                </div>
+                <div style={{textAlign:'center'}}>
+                  <div style={{fontFamily:'var(--font-mono)', fontSize:'32px', color:'var(--yellow)', fontWeight:'700'}}>{daily.success_rate}%</div>
+                  <div style={{fontSize:'12px', color:'var(--muted)', marginTop:'4px'}}>Muvaffaqiyat</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="table-wrap">
+            <div className="table-header"><h3>Kampaniyalar statistikasi</h3></div>
+            {campaigns.length === 0 ? (
+              <div className="empty"><div className="empty-icon">📊</div><p>Ma'lumot yo'q</p></div>
+            ) : (
+              <table>
+                <thead><tr><th>Kampaniya</th><th>Jami</th><th>Javob berildi</th><th>Javob foizi</th></tr></thead>
+                <tbody>
+                  {campaigns.map(c => (
+                    <tr key={c.campaign_id}>
+                      <td style={{fontWeight:'500'}}>{c.campaign_name}</td>
+                      <td style={{fontFamily:'var(--font-mono)'}}>{c.total_calls}</td>
+                      <td style={{fontFamily:'var(--font-mono)', color:'var(--green)'}}>{c.answered}</td>
+                      <td>
+                        <div style={{display:'flex', alignItems:'center', gap:'10px'}}>
+                          <div className="progress-bar" style={{flex:1}}>
+                            <div className="progress-fill" style={{width:`${c.answer_rate}%`}}></div>
+                          </div>
+                          <span style={{fontFamily:'var(--font-mono)', fontSize:'12px', color:'var(--accent)', minWidth:'40px'}}>{c.answer_rate}%</span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ── Blacklist ─────────────────────────────────────────────────────
+    function BlacklistPage({ addToast }) {
+      const api = useApi();
+      const [list, setList] = useState([]);
+      const [phone, setPhone] = useState('');
+      const [reason, setReason] = useState('');
+
+      const load = () => api.get('/blacklist').then(setList).catch(() => {});
+      useEffect(() => { load(); }, []);
+
+      const add = async () => {
+        if (!phone.trim()) return;
+        try {
+          await api.post('/blacklist', { phone: phone.trim(), reason: reason.trim() || null });
+          addToast('Qo\'shildi', 'success');
+          setPhone(''); setReason(''); load();
+        } catch(e) { addToast('Xato: ' + e.message, 'error'); }
+      };
+
+      const remove = async (ph) => {
+        try {
+          await api.del(`/blacklist/${encodeURIComponent(ph)}`);
+          addToast('O\'chirildi', 'success'); load();
+        } catch(e) { addToast('Xato', 'error'); }
+      };
+
+      return (
+        <div className="page">
+          <h2 style={{fontSize:'16px', fontWeight:'600', marginBottom:'24px'}}>Blacklist</h2>
+
+          <div className="table-wrap mb-6">
+            <div className="table-header"><h3>Raqam qo'shish</h3></div>
+            <div style={{padding:'20px', display:'grid', gridTemplateColumns:'1fr 1fr auto', gap:'12px', alignItems:'end'}}>
+              <div className="form-group">
+                <label>TELEFON RAQAM</label>
+                <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+998901234567" />
+              </div>
+              <div className="form-group">
+                <label>SABAB (ixtiyoriy)</label>
+                <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Spam, so'rov..." />
+              </div>
+              <button className="btn btn-primary" onClick={add} disabled={!phone.trim()}>Qo'shish</button>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            {list.length === 0 ? (
+              <div className="empty"><div className="empty-icon">🚫</div><p>Blacklist bo'sh</p></div>
+            ) : (
+              <table>
+                <thead><tr><th>Telefon</th><th>Sabab</th><th>Qo'shilgan</th><th></th></tr></thead>
+                <tbody>
+                  {list.map(b => (
+                    <tr key={b.id}>
+                      <td style={{fontFamily:'var(--font-mono)'}}>{b.phone}</td>
+                      <td style={{color:'var(--muted)', fontSize:'13px'}}>{b.reason || '—'}</td>
+                      <td style={{fontSize:'12px', color:'var(--muted)'}}>{new Date(b.created_at).toLocaleDateString('uz')}</td>
+                      <td><button className="btn btn-red btn-sm" onClick={() => remove(b.phone)}>O'chirish</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ── App ───────────────────────────────────────────────────────────
+    function App() {
+      const [user, setUser] = useState(() => localStorage.getItem('ac_user'));
+      const [page, setPage] = useState('dashboard');
+      const [toasts, setToasts] = useState([]);
+
+      useEffect(() => {
+        if (!localStorage.getItem('token')) setUser(null);
+      }, []);
+
+      const addToast = (msg, type = 'success') => {
+        const id = Date.now();
+        setToasts(t => [...t, { id, msg, type }]);
+        setTimeout(() => setToasts(t => t.filter(x => x.id !== id)), 3000);
+      };
+
+      const login = (username) => {
+        localStorage.setItem('ac_user', username);
+        setUser(username);
+      };
+
+      const logout = () => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('ac_user');
+        setUser(null);
+      };
+
+      if (!user || !localStorage.getItem('token')) {
+        return <LoginPage onLogin={login} />;
+      }
+
+      const nav = [
+        { id: 'dashboard', icon: '⬡', label: 'Dashboard' },
+        { id: 'campaigns', icon: '📣', label: 'Kampaniyalar' },
+        { id: 'calls',     icon: '📞', label: "Qo'ng'iroqlar" },
+        { id: 'reports',   icon: '📊', label: 'Hisobotlar' },
+        { id: 'blacklist', icon: '🚫', label: 'Blacklist' },
+      ];
+
+      const pageTitle = nav.find(n => n.id === page)?.label || '';
+
+      const renderPage = () => {
+        switch(page) {
+          case 'dashboard': return <Dashboard />;
+          case 'campaigns': return <Campaigns addToast={addToast} />;
+          case 'calls':     return <Calls addToast={addToast} />;
+          case 'reports':   return <Reports addToast={addToast} />;
+          case 'blacklist': return <BlacklistPage addToast={addToast} />;
+        }
+      };
+
+      return (
+        <div className="layout">
+          <aside className="sidebar">
+            <div className="sidebar-logo">
+              <h1>AUTOCALL</h1>
+              <span>Admin Panel v2.0</span>
+            </div>
+            {nav.map(n => (
+              <div key={n.id} className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => setPage(n.id)}>
+                <span className="nav-icon">{n.icon}</span>
+                {n.label}
+              </div>
+            ))}
+            <div className="sidebar-bottom">
+              <div style={{fontSize:'12px', color:'var(--muted)', marginBottom:'8px', fontFamily:'var(--font-mono)'}}>@{user}</div>
+              <button className="logout-btn" onClick={logout}>Chiqish</button>
+            </div>
+          </aside>
+
+          <div className="main">
+            <div className="topbar">
+              <div className="topbar-title">{pageTitle}</div>
+              <div className="topbar-user">{user}</div>
+            </div>
+            {renderPage()}
+          </div>
+
+          <ToastContainer toasts={toasts} />
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
