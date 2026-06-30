@@ -5,13 +5,19 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, verify_agi_key
 from app.db.session import get_db
 from app.crud.call import call_crud
 from app.crud.campaign import campaign_crud
 from app.services.call_manager import call_manager
 from app.models.enums import CallStatus
-from app.schemas.call import CallCreate, PhonesBulkCreate, CallStatusUpdate, CallOut
+from app.schemas.call import (
+    CallCreate,
+    PhonesBulkCreate,
+    CallStatusUpdate,
+    CallOut,
+    normalize_phone,
+)
 
 router = APIRouter(prefix="/calls", tags=["Calls"])
 
@@ -101,28 +107,43 @@ async def import_csv(
     +998901234568
     ```
     """
-    if not file.filename.endswith(".csv"):
+    if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(status_code=400, detail="Faqat .csv fayl qabul qilinadi")
 
     campaign = await _get_campaign_or_404(campaign_id, db)
 
     content = await file.read()
-    reader = csv.reader(io.StringIO(content.decode("utf-8")))
+    try:
+        text = content.decode("utf-8-sig")  # BOM ni ham qo'llab-quvvatlaydi
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="CSV fayl UTF-8 formatida bo'lishi kerak")
 
+    reader = csv.reader(io.StringIO(text))
+
+    raw_count = 0
     phones: list[str] = []
-    for i, row in enumerate(reader):
+    for row in reader:
         if not row:
             continue
-        phone = row[0].strip()
-        if phone.lower() in ("phone", "telefon", ""):  # header skip
+        cell = row[0].strip()
+        if cell.lower() in ("phone", "telefon", ""):  # header skip
             continue
-        phones.append(phone)
+        raw_count += 1
+        try:
+            phones.append(normalize_phone(cell))
+        except ValueError:
+            continue  # noto'g'ri raqamni o'tkazib yuboramiz
 
     if not phones:
-        raise HTTPException(status_code=400, detail="CSV da raqam topilmadi")
+        raise HTTPException(status_code=400, detail="CSV da yaroqli raqam topilmadi")
 
     result = await call_manager.add_bulk(db, phones=phones, campaign=campaign)
-    return {"message": "Import tugadi", "in_file": len(phones), **result}
+    return {
+        "message": "Import tugadi",
+        "in_file": raw_count,
+        "invalid": raw_count - len(phones),
+        **result,
+    }
 
 
 # ── Asterisk AGI callback ──────────────────────────────────────────────────
@@ -136,11 +157,13 @@ async def call_result(
     call_id: int,
     obj_in: CallStatusUpdate,
     db: AsyncSession = Depends(get_db),
-    _user=Depends(get_current_user),
+    _agi=Depends(verify_agi_key),
 ):
     """
     Bu endpoint Asterisk AGI skripti tomonidan chaqiriladi.
     Qo'ng'iroq tugagach natijani (status, davomiylik, IVR tugmasi) DB ga yozadi.
+
+    Autentifikatsiya: JWT emas, balki AGI_API_KEY (Bearer).
     """
     call = await _get_call_or_404(call_id, db)
     return await call_manager.record_result(

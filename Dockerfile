@@ -2,10 +2,11 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y gcc && rm -rf /var/lib/apt/lists/*
-
+# pip 24 (bazaviy image'dagi) pandas/asyncpg wheel'larini topa olmaydi —
+# yangilab olamiz, shunda manbadan build qilish (gcc/g++) shart bo'lmaydi.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 

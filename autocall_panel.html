@@ -282,7 +282,9 @@
 
   <script type="text/babel">
     const { useState, useEffect, useCallback, useRef } = React;
-    const API = 'http://127.0.0.1:8000/api/v1';
+    // Nisbiy manzil — panel qaysi host/portdan ochilsa, API ham o'shanga ketadi
+    // (panelni API o'zi /panel orqali beradi, shuning uchun bir xil origin).
+    const API = '/api/v1';
 
     // ── API helper ────────────────────────────────────────────────────
     function useApi() {

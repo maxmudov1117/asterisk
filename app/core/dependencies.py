@@ -1,7 +1,10 @@
+import secrets
+
 from fastapi import Depends, HTTPException, status, Security
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import decode_access_token
 from app.db.session import get_db
 
@@ -37,3 +40,21 @@ async def get_current_admin(current_user=Depends(get_current_user)):
     if not current_user.is_admin:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin huquqi talab etiladi")
     return current_user
+
+
+async def verify_agi_key(
+    credentials: HTTPAuthorizationCredentials = Security(http_bearer),
+):
+    """
+    Asterisk AGI skripti uchun servis autentifikatsiyasi.
+
+    AGI JWT emas, balki statik AGI_API_KEY yuboradi. `secrets.compare_digest`
+    timing-attack ga qarshi xavfsiz solishtirish.
+    """
+    if not secrets.compare_digest(credentials.credentials, settings.AGI_API_KEY):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="AGI kaliti noto'g'ri",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return True

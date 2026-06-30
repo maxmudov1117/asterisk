@@ -9,6 +9,7 @@ Qanday ishlaydi:
 """
 
 import os
+import re
 import uuid
 from datetime import datetime
 
@@ -18,6 +19,9 @@ from app.core.config import settings
 
 
 ALLOWED_AUDIO_EXTENSIONS = {"wav", "gsm", "ulaw", "alaw", "mp3"}
+
+# Defense-in-depth: .call faylga faqat xavfsiz raqam yoziladi.
+_SAFE_PHONE_RE = re.compile(r"^\+?\d{7,15}$")
 
 
 class AsteriskService:
@@ -48,6 +52,12 @@ class AsteriskService:
         Asterisk Playback uchun kengaytmasiz, sounds/ dan keyin:
             autocall/abc
         """
+        # XAVFSIZLIK: raqamni .call faylga yozishdan oldin qat'iy tekshirish.
+        # Bu newline/injection orqali Application: System kabi direktivalar
+        # qo'shilishining oldini oladi.
+        if not _SAFE_PHONE_RE.match(phone):
+            raise ValueError(f"Xavfsiz bo'lmagan telefon raqami: {phone!r}")
+
         # Asterisk sounds bazaviy papkasidan keyin keladigan qism, kengaytmasiz
         sounds_base = "/var/lib/asterisk/sounds/"
         if audio_file.startswith(sounds_base):
@@ -81,16 +91,22 @@ class AsteriskService:
         .call faylni yaratib spool papkasiga ko'chiradi.
         Qaytaradi: .call fayl yo'li (call_file_path DB ga saqlanadi).
 
-        Nima uchun /tmp → rename?
+        Nima uchun temp → rename?
           Asterisk to'liq yozilmagan faylni o'qib qolmasligi uchun.
-          rename() — Linux da atomic operatsiya.
+          rename() — bir xil filesystem ichida atomic operatsiya.
+
+        MUHIM: temp faylni spool papkasining O'ZIDA yaratamiz. Aks holda
+        (masalan /tmp da) spool boshqa mount/volume bo'lsa, rename
+        "Invalid cross-device link" (EXDEV) xatosini beradi. Temp nom
+        ".call" bilan tugamaydi, shuning uchun Asterisk uni o'qimaydi.
         """
         os.makedirs(self.spool_dir, exist_ok=True)
 
         ts = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-        filename = f"call_{call_id}_{ts}_{uuid.uuid4().hex[:6]}.call"
-        tmp_path = f"/tmp/{filename}"
+        token = uuid.uuid4().hex[:6]
+        filename = f"call_{call_id}_{ts}_{token}.call"
         final_path = os.path.join(self.spool_dir, filename)
+        tmp_path = os.path.join(self.spool_dir, f".{filename}.tmp")
 
         content = self._render_call_file(
             phone=phone,
@@ -101,11 +117,11 @@ class AsteriskService:
             wait_time=wait_time,
         )
 
-        # Avval /tmp ga async yoz
+        # Avval spool ichidagi vaqtinchalik faylga yoz (Asterisk .call emas deb e'tibor bermaydi)
         async with aiofiles.open(tmp_path, "w") as fh:
             await fh.write(content)
 
-        # Keyin atomic rename → spool papkasiga
+        # Keyin atomic rename → yakuniy .call nomiga (bir xil FS, EXDEV bo'lmaydi)
         os.rename(tmp_path, final_path)
 
         return final_path

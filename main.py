@@ -11,11 +11,15 @@ from app.api.v1.router import api_router
 async def lifespan(app: FastAPI):
     # ── Startup ────────────────────────────────────────────────────────
     from app.db.session import create_all_tables
+    from app.services.scheduler import call_scheduler
+
     await create_all_tables()
     await _ensure_default_admin()
+    await call_scheduler.start()
     print("✅ Server tayyor")
     yield
     # ── Shutdown ───────────────────────────────────────────────────────
+    await call_scheduler.stop()
     print("Server yopildi")
 
 
@@ -54,10 +58,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_cors_origins = settings.cors_origins_list
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=_cors_origins,
+    # "*" origin bilan credentials birga ishlamaydi (brauzer rad etadi).
+    # Token Authorization header orqali yuboriladi, cookie kerak emas.
+    allow_credentials=_cors_origins != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
